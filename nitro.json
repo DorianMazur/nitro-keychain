@@ -1,0 +1,21 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": [
+    "keychain"
+  ],
+  "apple": {
+    "moduleName": "NitroKeychain"
+  },
+  "android": {
+    "namespace": [
+      "keychain"
+    ],
+    "cxxLibName": "NitroKeychain"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

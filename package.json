@@ -1,0 +1,46 @@
+{
+  "name": "nitro-keychain",
+  "version": "0.0.1",
+  "description": "Secure credential storage (iOS Keychain and Android Keystore) for NitroUI.",
+  "keywords": [
+    "nitro",
+    "nitro-ui",
+    "nitro-modules",
+    "keychain",
+    "keystore",
+    "biometrics",
+    "credentials",
+    "secure-storage",
+    "ios",
+    "android"
+  ],
+  "license": "MIT",
+  "author": "Dorian Mazur",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DorianMazur/nitro-keychain.git"
+  },
+  "homepage": "https://github.com/DorianMazur/nitro-keychain#readme",
+  "bugs": {
+    "url": "https://github.com/DorianMazur/nitro-keychain/issues"
+  },
+  "type": "module",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "nitro.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
