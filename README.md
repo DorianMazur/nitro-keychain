@@ -83,6 +83,16 @@ try {
 - **iOS:** Uses the same Keychain classes (`kSecClassGenericPassword`, `kSecClassInternetPassword`), attributes (`kSecAttrService`, `kSecAttrServer`, `kSecAttrAccount`, `kSecValueData` UTF-8, `kSecAttrSynchronizable`, `kSecAttrAccessGroup`, `kSecUseDataProtectionKeychain`), and strict `cloudSync` scoping (`false`/omitted vs `true`) as `react-native-keychain`.
 - **Android:** Preserves the `RN_KEYCHAIN` DataStore name, `SharedPreferencesMigration`, `:u`/`:p`/`:c`/`:a`/`:k` keys, and Android Keystore cipher formats (`KeystoreAESGCM`, `KeystoreAESGCM_NoAuth`, `KeystoreRSAECB`, plus read support for legacy `KeystoreAESCBC`).
 
+## Tests
+
+Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator. Maestro then drives the example app to save a credential, restart the process, verify the stored value, and clear it.
+
+To replay the UI test locally, install the release build of the example on a simulator or emulator and run the following from the repository root with the device's UDID or adb serial.
+
+```sh
+maestro --device <device-id> test example/.maestro/persistence.yaml
+```
+
 ## License
 
 MIT

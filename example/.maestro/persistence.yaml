@@ -1,0 +1,18 @@
+appId: com.example.example
+name: Credential survives a cold restart
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'ALL TESTS PASSED .*'
+    timeout: 60000
+- assertVisible: 'PERSIST: ABSENT .*'
+- tapOn: Save Persist
+- assertVisible: 'PERSIST: VERIFIED .*'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'ALL TESTS PASSED .*'
+    timeout: 60000
+- assertVisible: 'PERSIST: VERIFIED .*'
+- tapOn: Clear Persist
+- assertVisible: 'PERSIST: ABSENT .*'
