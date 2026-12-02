@@ -1,15 +1,87 @@
 # nitro-keychain
 
-Secure credential storage (**iOS Keychain** & **Android Keystore**) built for [NitroUI](https://github.com/margelo/nitro-ui) using Nitro `HybridObject` bindings.
+Secure credential storage (**iOS Keychain** & **Android Keystore**) built for [NitroUI](https://github.com/margelo/nitro-ui) using Nitro v1 `HybridObject` bindings — with zero React Native dependencies and storage-format parity with `react-native-keychain` for seamless migrations.
 
-> **Status:** Early work in progress (`0.0.1`). Initial TypeScript types and Nitro module metadata are included; Swift (iOS) and Kotlin (Android) native implementations are under active development.
+## Installation
 
-## Planned features
+```sh
+bun add nitro-keychain
+bun run nitro-ui prepare
+```
 
-- Generic and internet credential storage (`setGenericPassword`, `getGenericPassword`, `resetGenericPassword`, `hasGenericPassword`)
-- iOS Keychain (`Security.framework` + `LocalAuthentication`) via SwiftPM
-- Android Keystore + DataStore + `BiometricPrompt` via Kotlin & `NitroActivityInitializer`
-- Biometry & security-level inspection (`getSupportedBiometryType`, `getSecurityLevel`)
+NitroUI autolinks both platforms automatically:
+- **iOS:** Links `NitroKeychain` via SwiftPM (`Security` and `LocalAuthentication` frameworks).
+- **Android:** Registers `com.margelo.nitro.keychain.KeychainActivityInitializer` via `NitroActivityInitializer` and adds `androidx.biometric` + `androidx.datastore:datastore-preferences`.
+
+> **iOS Simulator note:** Keychain operations on iOS Simulator require an ad-hoc code signature (Xcode's default `"Sign to Run Locally"`). If building via CLI with `CODE_SIGNING_ALLOWED=NO`, Keychain calls may return `E_INVALID_PARAMETERS` (`errSecMissingEntitlement`). Build in Xcode or pass `CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES` when running on iOS Simulator.
+
+## Usage
+
+```ts
+import Keychain, {
+  ACCESS_CONTROL,
+  ACCESSIBLE,
+  ERROR_CODE,
+  KeychainError,
+} from 'nitro-keychain'
+
+// Save generic credentials
+await Keychain.setGenericPassword('alice', 'super-secret', {
+  service: 'com.myapp.auth',
+  accessible: ACCESSIBLE.AFTER_FIRST_UNLOCK,
+})
+
+// Check existence without triggering authentication UI
+const exists = await Keychain.hasGenericPassword({ service: 'com.myapp.auth' })
+
+// Retrieve credentials (`false` if absent; rejects with `KeychainError` on error)
+const creds = await Keychain.getGenericPassword({ service: 'com.myapp.auth' })
+if (creds) {
+  console.log(creds.username, creds.storage)
+}
+
+// Reset credentials
+await Keychain.resetGenericPassword({ service: 'com.myapp.auth' })
+```
+
+### Biometric / Passcode protection
+
+```ts
+try {
+  await Keychain.setGenericPassword('alice', 'top-secret', {
+    service: 'com.myapp.vault',
+    accessControl: ACCESS_CONTROL.BIOMETRY_ANY_OR_DEVICE_PASSCODE,
+    accessible: ACCESSIBLE.WHEN_PASSCODE_SET_THIS_DEVICE_ONLY,
+    authenticationPrompt: {
+      title: 'Authenticate to protect your credentials',
+      cancel: 'Cancel',
+    },
+  })
+} catch (error) {
+  if (error instanceof KeychainError && error.code === ERROR_CODE.AUTH_CANCELED) {
+    // Handle user cancellation gracefully
+  }
+}
+```
+
+## API
+
+- **Generic passwords:** `setGenericPassword`, `getGenericPassword`, `hasGenericPassword`, `resetGenericPassword`, `getAllGenericPasswordServices`
+- **Internet credentials:** `setInternetCredentials`, `getInternetCredentials`, `hasInternetCredentials`, `resetInternetCredentials`, `getAllInternetCredentialServers`
+- **Device capabilities:** `getSupportedBiometryType` (`BIOMETRY_TYPE | null`), `canImplyAuthentication` (`boolean`), `getSecurityLevel` (`SECURITY_LEVEL | null`), `isPasscodeAuthAvailable` (`boolean`)
+- **Enums & errors:** `ACCESSIBLE`, `ACCESS_CONTROL`, `AUTHENTICATION_TYPE`, `SECURITY_LEVEL`, `BIOMETRY_TYPE`, `STORAGE_TYPE`, `ERROR_CODE`, `KeychainError`
+
+### Return & error contracts
+
+- Missing credentials resolve to `false` (never `null` or thrown errors).
+- Unsupported capabilities (`getSupportedBiometryType`, `getSecurityLevel` on iOS) resolve to `null`.
+- Authentication, policy, and storage failures reject with a `KeychainError` carrying a standardized `error.code` from `ERROR_CODE`.
+- Requested `accessControl` and `securityLevel` constraints are strictly enforced and never silently weakened.
+
+## React Native → NitroUI migration compatibility
+
+- **iOS:** Uses the same Keychain classes (`kSecClassGenericPassword`, `kSecClassInternetPassword`), attributes (`kSecAttrService`, `kSecAttrServer`, `kSecAttrAccount`, `kSecValueData` UTF-8, `kSecAttrSynchronizable`, `kSecAttrAccessGroup`, `kSecUseDataProtectionKeychain`), and strict `cloudSync` scoping (`false`/omitted vs `true`) as `react-native-keychain`.
+- **Android:** Preserves the `RN_KEYCHAIN` DataStore name, `SharedPreferencesMigration`, `:u`/`:p`/`:c`/`:a`/`:k` keys, and Android Keystore cipher formats (`KeystoreAESGCM`, `KeystoreAESGCM_NoAuth`, `KeystoreRSAECB`, plus read support for legacy `KeystoreAESCBC`).
 
 ## License
 

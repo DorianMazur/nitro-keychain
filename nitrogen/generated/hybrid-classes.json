@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "classes": {
+    "Keychain": {
+      "android": {
+        "implementation": {
+          "className": "HybridKeychain"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridKeychain"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

@@ -3,3 +3,10 @@ node_modules/
 .swiftpm/
 *.tgz
 .DS_Store
+example/.nitro/
+example/ios/build/
+example/ios/DerivedData/
+example/android/.gradle/
+example/android/app/build/
+example/android/build/
+example/android/local.properties
