@@ -6,6 +6,22 @@ Swift and Kotlin implementations, and generated Nitro bindings. The example is
 a consumer of the library. Read [the example instructions](example/AGENTS.md)
 when changing it or upgrading its NitroUI SDK.
 
+## Working conventions
+
+- Name work branches `feat/<short-kebab-case-description>`,
+  `fix/<short-kebab-case-description>`, or `chore/<short-kebab-case-description>`
+  according to their purpose.
+- Use Conventional Commits for commit messages and GitHub pull request titles.
+  Choose the type for each commit individually and the PR type for the overall
+  change. Start the description with a lowercase imperative verb. Scopes are
+  optional, as in `fix(ios): preserve access group on reset`. Place `!` before
+  the colon for a breaking change. [Conventional Commits Cheatsheet](https://gist.github.com/qoomon/5dfcdf8eec66a051ecd85625518cfd13)
+- Document current behavior in the README. Check examples against the named
+  and default exports in `src/index.ts` and the public options in `src/types.ts`.
+- Keep credential storage and authentication behavior in the library. When
+  promoting a feature from the example, expose a focused API that the example
+  itself calls. Keep screen state and test controls in `example/`.
+
 ## Where to work
 
 | Concern | Source |
@@ -38,8 +54,10 @@ dependencies. When updating the example SDK, check the installed
   service aliases, cipher names, ciphertext format and `:u`, `:p`, `:c`, `:a`, `:k`
   keys. Use the entry's recorded cipher for reads, including legacy AES-CBC.
   Serialize cipher operations with the existing mutex. Launch biometric prompts
-  on the main thread with the current Activity and settle each operation once,
-  including cancellation.
+  on the main thread with the current Activity. The native operation owns its
+  cleanup and settles once on success, terminal error or cancellation. Ignore
+  late callbacks for a settled operation. A screen unmount or JavaScript timer
+  cannot establish that the user authenticated.
 - For a storage format change, test reading data **written by the previous
   implementation**. For React Native migration claims, seed credentials with
   `react-native-keychain` and read them after an in-place app upgrade with the
@@ -65,6 +83,5 @@ enforcement claims.
 
 ## Releases
 
-Keep upstream MIT notices with adapted code. Update the README when setup or
-public behavior changes. Publish to npm only when the user explicitly requests
-the release.
+Keep upstream MIT notices with adapted code. Publish to npm only when the user
+explicitly requests the release.
