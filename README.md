@@ -1,8 +1,10 @@
 # nitro-keychain
 
-Secure credential storage (**iOS Keychain** & **Android Keystore**) built for [NitroUI](https://github.com/margelo/nitro-ui) using Nitro v1 `HybridObject` bindings — with zero React Native dependencies and storage-format parity with `react-native-keychain` for seamless migrations.
+Store credentials in the iOS Keychain or encrypt them with Android Keystore keys through one TypeScript API for [NitroUI](https://github.com/margelo/nitro-ui). The package uses Nitro v1 bindings and follows the `react-native-keychain` storage formats.
 
 ## Installation
+
+The example app and device tests use NitroUI 0.3.0.
 
 ```sh
 bun add nitro-keychain
@@ -37,7 +39,7 @@ const exists = await Keychain.hasGenericPassword({ service: 'com.myapp.auth' })
 // Retrieve credentials (`false` if absent; rejects with `KeychainError` on error)
 const creds = await Keychain.getGenericPassword({ service: 'com.myapp.auth' })
 if (creds) {
-  console.log(creds.username, creds.storage)
+  // Use creds.username and creds.password to sign in.
 }
 
 // Reset credentials
@@ -45,6 +47,13 @@ await Keychain.resetGenericPassword({ service: 'com.myapp.auth' })
 ```
 
 ### Biometric / Passcode protection
+
+If your iOS app uses Face ID, add `NSFaceIDUsageDescription` inside the top-level `<dict>` in the app target's `Info.plist`. iOS shows this message when asking for permission. Describe why your app needs Face ID and rebuild the app. [Apple documentation](https://developer.apple.com/documentation/bundleresources/information-property-list/nsfaceidusagedescription)
+
+```xml
+<key>NSFaceIDUsageDescription</key>
+<string>Use Face ID to unlock your saved credentials.</string>
+```
 
 ```ts
 try {
