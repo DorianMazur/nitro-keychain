@@ -2,17 +2,23 @@ appId: com.example.example
 name: Credential survives a cold restart
 ---
 - launchApp
+- tapOn: Tests
 - extendedWaitUntil:
-    visible: 'ALL TESTS PASSED .*'
-    timeout: 60000
-- assertVisible: 'PERSIST: ABSENT .*'
-- tapOn: Save Persist
-- assertVisible: 'PERSIST: VERIFIED .*'
+    visible: 'No test credential|Test credential verified|Stored credential differs from test value'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Test credential verified|Stored credential differs from test value'
+    commands:
+      - tapOn: Clear test credential
+- assertVisible: No test credential
+- tapOn: Save test credential
+- assertVisible: Test credential verified
 - stopApp
 - launchApp
+- tapOn: Tests
 - extendedWaitUntil:
-    visible: 'ALL TESTS PASSED .*'
-    timeout: 60000
-- assertVisible: 'PERSIST: VERIFIED .*'
-- tapOn: Clear Persist
-- assertVisible: 'PERSIST: ABSENT .*'
+    visible: Test credential verified
+    timeout: 30000
+- tapOn: Clear test credential
+- assertVisible: No test credential

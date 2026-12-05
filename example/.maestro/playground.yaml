@@ -1,0 +1,50 @@
+appId: com.example.example
+name: Playground keeps generic and internet credentials independent
+---
+- launchApp
+- assertVisible: Generic password
+- tapOn: demo-user
+- eraseText: 16
+- inputText: demo-review
+- runFlow:
+    when:
+      visible: Done
+    commands:
+      - tapOn: Done
+- tapOn: Tests
+- assertVisible: Cold-restart persistence
+- tapOn: Playground
+- assertVisible: demo-review
+- scrollUntilVisible:
+    element: 'Generic: Empty'
+- assertVisible: 'Internet: Empty'
+- tapOn: Load
+- assertVisible: No credentials stored
+- tapOn: List
+- assertVisible: Services listed
+- tapOn: Save
+- assertVisible: Credentials saved
+- assertVisible: 'Generic: Stored'
+- scrollUntilVisible:
+    element: Internet credentials
+    direction: UP
+- tapOn: Internet credentials
+- tapOn: Save
+- scrollUntilVisible:
+    element: 'Internet: Stored'
+- tapOn: Reset
+- assertVisible: 'Internet: Empty'
+- assertVisible: 'Generic: Stored'
+- scrollUntilVisible:
+    element: Generic password
+    direction: UP
+- tapOn: Generic password
+- tapOn: Load
+- assertVisible: Credentials loaded
+- scrollUntilVisible:
+    element: Reveal password
+- assertVisible: 'Yes'
+- tapOn: Reset
+- scrollUntilVisible:
+    element: 'Generic: Empty'
+    direction: UP
