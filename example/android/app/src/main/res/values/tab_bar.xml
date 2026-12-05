@@ -1,0 +1,24 @@
+<resources>
+  <!--
+    Overrides Material 1.14's own ThemeOverlay.Material3.BottomNavigationView by name.
+    nitro-ui-navigation 0.3.0 builds its BottomNavigationView with a hardcoded
+    Theme.Material3.DayNight.NoActionBar wrapper, which masks the app theme. Material
+    still applies this overlay (the widget's materialThemeOverlay) on top of that wrapper,
+    so the stock M3 nav bar style and its state selectors read these colors in both
+    system appearances. Keep badgeStyle from the original overlay.
+  -->
+  <style name="ThemeOverlay.Material3.BottomNavigationView" parent="">
+    <item name="badgeStyle">@style/Widget.Material3.BottomNavigation.Badge</item>
+    <!-- Bar container. -->
+    <item name="colorSurfaceContainer">@color/keychain_tab_surface</item>
+    <!-- Dark M3 tints elevated surfaces with colorPrimary; keep the bar charcoal. -->
+    <item name="elevationOverlayEnabled">false</item>
+    <!-- Active indicator pill and the icon drawn on it. -->
+    <item name="colorSecondaryContainer">@color/keychain_tab_selected</item>
+    <item name="colorOnSecondaryContainer">@color/keychain_tab_on_selected</item>
+    <!-- Selected label, pressed/focused/hovered icon and label, and ripple base. -->
+    <item name="colorOnSurface">@color/keychain_tab_selected</item>
+    <!-- Inactive icon and label. -->
+    <item name="colorOnSurfaceVariant">@color/keychain_tab_inactive</item>
+  </style>
+</resources>
