@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "keychaintesthooks"
+  ],
+  "apple": {
+    "moduleName": "KeychainTestHooks"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "keychaintesthooks"
+    ],
+    "cxxLibName": "KeychainTestHooks"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}
