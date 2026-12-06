@@ -1,3 +1,4 @@
+import { Platform } from 'nitro-ui-core'
 import { useNavigation, useRoute, type StackNavigationProp } from 'nitro-ui-navigation'
 import {
   Keyboard,
@@ -92,7 +93,7 @@ export function OptionPickerSheet() {
         layout={{
           paddingLeft: 24,
           paddingRight: 12,
-          paddingTop: 20,
+          paddingTop: Platform.OS === 'ios' ? 20 : 0,
           paddingBottom: 8,
           flexDirection: 'row',
           justifyContent: 'space-between',

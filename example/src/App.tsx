@@ -1,3 +1,4 @@
+import { Platform } from 'nitro-ui-core'
 import { createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { OptionPickerSheet } from './components/OptionPicker'
 import { Workbench } from './Workbench'
@@ -29,7 +30,7 @@ export function App() {
               sheetAllowedDetents: [0.5, 0.78],
               sheetInitialDetentIndex: 0,
               sheetGrabberVisible: true,
-              sheetCornerRadius: 20,
+              sheetCornerRadius: Platform.OS === 'android' ? 20 : undefined,
             }}
           />
         </Stack.Navigator>
