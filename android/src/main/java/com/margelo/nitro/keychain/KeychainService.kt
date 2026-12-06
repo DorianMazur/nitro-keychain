@@ -2,11 +2,13 @@ package com.margelo.nitro.keychain
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import com.margelo.nitro.keychain.cipherStorage.CipherStorage
 import com.margelo.nitro.keychain.cipherStorage.CipherStorage.DecryptionResult
 import com.margelo.nitro.keychain.cipherStorage.CipherStorage.EncryptionResult
+import com.margelo.nitro.keychain.cipherStorage.CipherStorage.KeyForWrite
 import com.margelo.nitro.keychain.cipherStorage.CipherStorageKeystoreAesCbc
 import com.margelo.nitro.keychain.cipherStorage.CipherStorageKeystoreAesGcm
 import com.margelo.nitro.keychain.cipherStorage.CipherStorageKeystoreRsaEcb
@@ -19,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 
 internal class KeychainService(private val appContext: Context) {
 
@@ -86,8 +89,16 @@ internal class KeychainService(private val appContext: Context) {
         Build.VERSION.SDK_INT
       )
       val promptInfo = buildPromptInfo(options?.authenticationPrompt, authenticators)
-      val encrypted = encryptToResult(alias, storage, username, password, level, promptInfo)
-      prefsStorage.storeEncryptedEntry(alias, encrypted, authenticators, credentialKind)
+      storeCredentials(
+        alias,
+        storage,
+        username,
+        password,
+        level,
+        promptInfo,
+        authenticators,
+        credentialKind
+      )
       NativeResult(service = alias, storage = storage.getCipherStorageName())
     } catch (e: EmptyParameterException) {
       throw formattedException(KeychainErrors.E_INVALID_PARAMETERS, e.message, e)
@@ -98,6 +109,88 @@ internal class KeychainService(private val appContext: Context) {
     } catch (e: Throwable) {
       throw formattedException(KeychainErrors.E_INTERNAL_ERROR, e.message, e)
     }
+  }
+
+  /**
+   * Encrypts and commits a credential. The committed credential and its key stay intact until the
+   * replacement record is stored. A key that cannot serve the write is replaced by a new alias,
+   * which is committed together with the ciphertext before the previous key is removed.
+   */
+  private suspend fun storeCredentials(
+    service: String,
+    storage: CipherStorage,
+    username: String,
+    password: String,
+    level: SecurityLevel,
+    promptInfo: BiometricPrompt.PromptInfo,
+    authenticators: Int?,
+    credentialKind: String
+  ) {
+    val previous = prefsStorage.getKeyReference(service)
+    val existingAlias = previous?.keyAlias ?: service
+    var key = storage.selectKeyForWrite(existingAlias, previous?.cipherStorageName, level)
+
+    fun encrypt(selected: KeyForWrite): EncryptionResult {
+      try {
+        return encryptToResult(selected, storage, username, password, level, promptInfo)
+      } catch (e: Throwable) {
+        if (selected.generated) storage.discardKey(selected.alias)
+        throw e
+      }
+    }
+
+    val result = try {
+      encrypt(key)
+    } catch (e: KeychainException) {
+      // Some providers report permanent invalidation only when the cipher first uses the key.
+      if (key.existing == null || e.errorCode != KeychainErrors.E_AUTH_INVALIDATED) throw e
+      key = KeyForWrite.replacement()
+      encrypt(key)
+    }
+
+    val replacing = key.alias != existingAlias
+    val keyAlias = if (replacing) key.alias else previous?.keyAlias
+    try {
+      prefsStorage.storeEncryptedEntry(service, result, authenticators, credentialKind, keyAlias)
+    } catch (e: IOException) {
+      // DataStore aborts the edit on an I/O failure. Cancellation can race with the commit.
+      if (key.generated) storage.discardKey(key.alias)
+      throw e
+    }
+    if (replacing && previous != null) {
+      try {
+        removeCredentialKey(service, previous)
+      } catch (e: Exception) {
+        Log.w(LOG_TAG, "Could not remove the previous Keystore key after replacement", e)
+      }
+    }
+  }
+
+  private fun CipherStorage.discardKey(alias: String) {
+    try {
+      removeKey(alias)
+    } catch (e: Exception) {
+      // Cleanup must not mask a failed write or report failure after a successful commit.
+      Log.w(LOG_TAG, "Could not remove an unused Keystore key", e)
+    }
+  }
+
+  private fun keyAlias(service: String, entry: PrefsStorageBase.KeyReference): String? =
+    entry.keyAlias
+      ?: service.ifEmpty { cipherStorageMap[entry.cipherStorageName]?.getDefaultAliasServiceName() }
+
+  /** Removes the key of a credential unless another stored credential still uses it. */
+  private suspend fun removeCredentialKey(service: String, entry: PrefsStorageBase.KeyReference) {
+    val alias = keyAlias(service, entry) ?: return
+    // The empty service and a service named after a cipher's default alias can share a legacy key.
+    if (entry.keyAlias == null &&
+      cipherStorageMap.values.any { it.getDefaultAliasServiceName() == alias }
+    ) {
+      val otherService = if (service.isEmpty()) alias else ""
+      val other = prefsStorage.getKeyReference(otherService)
+      if (other != null && keyAlias(otherService, other) == alias) return
+    }
+    cipherStorageMap[entry.cipherStorageName]?.removeKey(alias)
   }
 
   suspend fun getGenericPassword(options: NativeGetOptions?): NativeUserCredentials? {
@@ -141,7 +234,7 @@ internal class KeychainService(private val appContext: Context) {
         Build.VERSION.SDK_INT
       )
       val promptInfo = buildPromptInfo(options?.authenticationPrompt, authenticators)
-      val decrypted = decryptToResult(alias, cipher, resultSet, promptInfo)
+      val decrypted = decryptToResult(resultSet.keyAlias ?: alias, cipher, resultSet, promptInfo)
       Pair(decrypted, cipher.getCipherStorageName())
     } catch (e: KeyStoreAccessException) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
@@ -152,14 +245,19 @@ internal class KeychainService(private val appContext: Context) {
     }
   }
 
-  suspend fun hasGenericPassword(options: NativeBaseOptions?): Boolean = mutex.withLock {
-    val alias = getAliasOrDefault(options?.service)
-    prefsStorage.getEncryptedEntry(alias) != null
-  }
+  suspend fun hasGenericPassword(options: NativeBaseOptions?): Boolean =
+    hasCredential(getAliasOrDefault(options?.service))
 
-  suspend fun hasInternetCredentials(options: NativeBaseOptions): Boolean = mutex.withLock {
-    val alias = getAliasOrDefault(options.server)
-    prefsStorage.getEncryptedEntry(alias) != null
+  suspend fun hasInternetCredentials(options: NativeBaseOptions): Boolean =
+    hasCredential(getAliasOrDefault(options.server))
+
+  // Reports a stored record without decoding or decrypting it.
+  private suspend fun hasCredential(alias: String): Boolean = mutex.withLock {
+    try {
+      prefsStorage.getKeyReference(alias) != null
+    } catch (e: Throwable) {
+      throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
+    }
   }
 
   suspend fun resetGenericPassword(options: NativeBaseOptions?): Boolean =
@@ -170,10 +268,9 @@ internal class KeychainService(private val appContext: Context) {
 
   private suspend fun resetCredential(alias: String): Boolean = mutex.withLock {
     try {
-      val resultSet = prefsStorage.getEncryptedEntry(alias)
-      if (resultSet != null) {
-        cipherStorageMap[resultSet.cipherStorageName]?.removeKey(alias)
-      }
+      // Reads only the key reference, so malformed ciphertext cannot block a reset.
+      val entry = prefsStorage.getKeyReference(alias)
+      if (entry != null) removeCredentialKey(alias, entry)
       prefsStorage.removeEntry(alias)
       true
     } catch (e: KeyStoreAccessException) {
@@ -328,7 +425,7 @@ internal class KeychainService(private val appContext: Context) {
   }
 
   private fun encryptToResult(
-    alias: String,
+    key: KeyForWrite,
     storage: CipherStorage,
     username: String,
     password: String,
@@ -341,7 +438,7 @@ internal class KeychainService(private val appContext: Context) {
       storage,
       promptInfo
     )
-    storage.encrypt(handler, alias, username, password, securityLevel)
+    storage.encrypt(handler, key, username, password, securityLevel)
     handler.error?.let { err ->
       if (err is KeychainException) throw err
       throw KeychainException(err.message, err)
@@ -424,6 +521,8 @@ internal class KeychainService(private val appContext: Context) {
   }
 
   companion object {
+    private const val LOG_TAG = "KeychainService"
+
     @Volatile
     private var instance: KeychainService? = null
 

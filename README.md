@@ -86,15 +86,24 @@ try {
 - Unsupported capabilities (`getSupportedBiometryType`, `getSecurityLevel` on iOS) resolve to `null`.
 - Authentication, policy, and storage failures reject with a `KeychainError` carrying a standardized `error.code` from `ERROR_CODE`.
 - Requested `accessControl` and `securityLevel` constraints are strictly enforced and never silently weakened.
+- On Android, reads never create, replace or delete Keystore keys. When a stored credential's key is missing or unreadable, does not match the recorded cipher, or the stored data is malformed, the read rejects instead of resolving to `false`, so a later read can succeed after a temporary Keystore failure clears. For `E_AUTH_INVALIDATED`, ask the user to sign in again and save the fresh credential under the same service or server.
 
 ## React Native → NitroUI migration compatibility
 
 - **iOS:** Uses the same Keychain classes (`kSecClassGenericPassword`, `kSecClassInternetPassword`), attributes (`kSecAttrService`, `kSecAttrServer`, `kSecAttrAccount`, `kSecValueData` UTF-8, `kSecAttrSynchronizable`, `kSecAttrAccessGroup`, `kSecUseDataProtectionKeychain`), and strict `cloudSync` scoping (`false`/omitted vs `true`) as `react-native-keychain`.
 - **Android:** Preserves the `RN_KEYCHAIN` DataStore name, `SharedPreferencesMigration`, `:u`/`:p`/`:c`/`:a`/`:k` keys, and Android Keystore cipher formats (`KeystoreAESGCM`, `KeystoreAESGCM_NoAuth`, `KeystoreRSAECB`, plus read support for legacy `KeystoreAESCBC`).
 
+### Android key replacement
+
+A new credential uses a key named after its service or server, as in `react-native-keychain`. Later saves keep using the credential's key while it is healthy and matches the requested storage and security level. Otherwise, such as when the key is missing, unreadable, permanently invalidated or uses a different cipher, the save encrypts the credential with a new key that has the requested protection. It records the new key's alias in `:c` as `<cipher>:<alias>` in the same write as the ciphertext. Only then does it remove the previous key, unless another stored credential still uses it. A failed or canceled save leaves the stored credential and its key unchanged.
+
+nitro-keychain 0.1.0 looks up keys only by service or server, so it cannot read credentials stored under a replacement key. If an app downgrades to it and saves those credentials again, they remain readable after upgrading.
+
 ## Tests
 
 Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator. Maestro then drives the example app to save a credential, restart the process, verify the stored value, and clear it.
+
+The Android suite includes `example/__tests__/keystoreRecovery.android.harness.ts`, which uses the example's `KeychainTestHooks` module to delete and replace Keystore keys and to rewrite stored records.
 
 To replay the UI test locally, install the release build of the example on a simulator or emulator and run the following from the repository root with the device's UDID or adb serial.
 

@@ -4,9 +4,27 @@ import com.margelo.nitro.keychain.SecurityLevel
 import com.margelo.nitro.keychain.exceptions.KeyStoreAccessException
 import com.margelo.nitro.keychain.exceptions.KeychainException
 import com.margelo.nitro.keychain.resultHandler.ResultHandler
+import java.security.Key
+import java.util.UUID
 
 internal interface CipherStorage {
   abstract class CipherResult<T>(val username: T, val password: T)
+
+  /**
+   * The Keystore alias a write encrypts with. [existing] is a validated key that a committed
+   * credential already uses. [generated] records whether this write created the key, so the
+   * caller can remove it when the write does not commit.
+   */
+  class KeyForWrite(val alias: String, val existing: Key? = null) {
+    var generated = false
+
+    companion object {
+      // Matches react-native-keychain so either library can read the other's rotated entries.
+      private const val REPLACEMENT_PREFIX = "RNKeychain-replacement-"
+
+      fun replacement() = KeyForWrite("$REPLACEMENT_PREFIX${UUID.randomUUID()}")
+    }
+  }
 
   class EncryptionResult(
     username: ByteArray,
@@ -31,7 +49,7 @@ internal interface CipherStorage {
   @Throws(KeychainException::class)
   fun encrypt(
     handler: ResultHandler,
-    alias: String,
+    keyForWrite: KeyForWrite,
     username: String,
     password: String,
     level: SecurityLevel
@@ -45,6 +63,9 @@ internal interface CipherStorage {
     password: ByteArray,
     level: SecurityLevel
   )
+
+  /** Selects a key for an explicit write without modifying a key that a committed credential uses. */
+  fun selectKeyForWrite(alias: String, previousCipher: String?, level: SecurityLevel): KeyForWrite
 
   @Throws(KeyStoreAccessException::class)
   fun removeKey(alias: String)
