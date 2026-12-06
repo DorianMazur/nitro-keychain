@@ -94,13 +94,13 @@ try {
 
 ## Example app
 
-The example opens on **Playground**. Choose Generic password or Internet credentials, enter a demo username, and tap Save to store it with a generated sample password. Load shows the stored value masked and lets you reveal it. Select a protection policy to try authentication, cancel a read, and retry. Reset clears the selected credential in its current scope. Open **Tests** from the bottom tab bar to check cold-restart persistence with a separate credential.
+The example app matches `react-native-keychain`'s workbench. Switch between **Generic password** and **Internet credentials**, enter a username and password, choose platform protection options (**Access control**, **iCloud sync** on iOS, or **Security level** and **Cipher storage** on Android), and use **Save**, **Load**, **List**, and **Reset** (which clears both credential types in the current sync setting).
 
 ## Tests
 
-Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator. Maestro checks that resetting an internet credential preserves the generic password in Playground and that a separate test credential survives a cold restart.
+Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator, then runs Maestro against the release example to verify the generic/internet credential workbench and cold-restart persistence.
 
-To replay both flows, install the release example on a simulator or emulator with empty Playground entries and run the following from the repository root with the device's UDID or adb serial.
+To replay both flows, install the release example on a simulator or emulator and run the following from the repository root with the device's UDID or adb serial.
 
 ```sh
 maestro --device <device-id> test example/.maestro/

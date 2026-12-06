@@ -1,7 +1,0 @@
-<resources>
-  <!-- Charcoal-and-gold palette shared with example/src/ui.tsx. -->
-  <color name="keychain_tab_surface">#111111</color>
-  <color name="keychain_tab_selected">#E5BD78</color>
-  <color name="keychain_tab_on_selected">#111111</color>
-  <color name="keychain_tab_inactive">#B4B4B4</color>
-</resources>

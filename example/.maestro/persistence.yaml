@@ -2,23 +2,33 @@ appId: com.example.example
 name: Credential survives a cold restart
 ---
 - launchApp
-- tapOn: Tests
 - extendedWaitUntil:
-    visible: 'No test credential|Test credential verified|Stored credential differs from test value'
+    visible: Keychain Example
     timeout: 30000
-- runFlow:
-    when:
-      visible: 'Test credential verified|Stored credential differs from test value'
-    commands:
-      - tapOn: Clear test credential
-- assertVisible: No test credential
-- tapOn: Save test credential
-- assertVisible: Test credential verified
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset
+- scrollUntilVisible:
+    element: Your username
+    direction: UP
+- tapOn: Your username
+- inputText: Persist-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Persist-secret-42
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
 - stopApp
 - launchApp
-- tapOn: Tests
 - extendedWaitUntil:
-    visible: Test credential verified
+    visible: Keychain Example
     timeout: 30000
-- tapOn: Clear test credential
-- assertVisible: No test credential
+- tapOn: Load
+- scrollUntilVisible:
+    element: Persist-secret-42
+- assertVisible: Credentials loaded
+- assertVisible: Persist-user
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset

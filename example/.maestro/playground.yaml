@@ -1,50 +1,60 @@
 appId: com.example.example
-name: Playground keeps generic and internet credentials independent
+name: Workbench saves, loads, lists, and resets generic and internet credentials
 ---
 - launchApp
+- extendedWaitUntil:
+    visible: Keychain Example
+    timeout: 30000
 - assertVisible: Generic password
-- tapOn: demo-user
-- eraseText: 16
-- inputText: demo-review
-- runFlow:
-    when:
-      visible: Done
-    commands:
-      - tapOn: Done
-- tapOn: Tests
-- assertVisible: Cold-restart persistence
-- tapOn: Playground
-- assertVisible: demo-review
-- scrollUntilVisible:
-    element: 'Generic: Empty'
-- assertVisible: 'Internet: Empty'
-- tapOn: Load
-- assertVisible: No credentials stored
-- tapOn: List
-- assertVisible: Services listed
-- tapOn: Save
-- assertVisible: Credentials saved
-- assertVisible: 'Generic: Stored'
-- scrollUntilVisible:
-    element: Internet credentials
-    direction: UP
-- tapOn: Internet credentials
-- tapOn: Save
-- scrollUntilVisible:
-    element: 'Internet: Stored'
 - tapOn: Reset
-- assertVisible: 'Internet: Empty'
-- assertVisible: 'Generic: Stored'
 - scrollUntilVisible:
-    element: Generic password
+    element: Credentials reset
+- tapOn: Load
+- scrollUntilVisible:
+    element: No credentials stored
+- tapOn: List
+- scrollUntilVisible:
+    element: Services listed
+- scrollUntilVisible:
+    element: Your username
     direction: UP
+- tapOn: Your username
+- inputText: Generic-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Generic-secret
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
+- tapOn: Internet credentials
+- scrollUntilVisible:
+    element: Your username
+    direction: UP
+- tapOn: Your username
+- inputText: Internet-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Internet-secret
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
+- tapOn: Load
+- scrollUntilVisible:
+    element: Internet-secret
+- assertVisible: Credentials loaded
+- assertVisible: Internet-user
 - tapOn: Generic password
 - tapOn: Load
-- assertVisible: Credentials loaded
 - scrollUntilVisible:
-    element: Reveal password
-- assertVisible: 'Yes'
+    element: Generic-secret
+- assertVisible: Credentials loaded
+- assertVisible: Generic-user
+- scrollUntilVisible:
+    element: Access control
+    direction: UP
+- tapOn: Access control
+- assertVisible: No additional authentication.
+- tapOn: Done
 - tapOn: Reset
 - scrollUntilVisible:
-    element: 'Generic: Empty'
-    direction: UP
+    element: Credentials reset
