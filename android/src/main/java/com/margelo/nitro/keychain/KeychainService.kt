@@ -15,7 +15,9 @@ import com.margelo.nitro.keychain.cipherStorage.CipherStorageKeystoreRsaEcb
 import com.margelo.nitro.keychain.exceptions.EmptyParameterException
 import com.margelo.nitro.keychain.exceptions.KeyStoreAccessException
 import com.margelo.nitro.keychain.exceptions.KeychainException
+import com.margelo.nitro.keychain.exceptions.hasUnusableKey
 import com.margelo.nitro.keychain.resultHandler.ResultHandlerProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -142,8 +144,11 @@ internal class KeychainService(private val appContext: Context) {
     val result = try {
       encrypt(key)
     } catch (e: KeychainException) {
-      // Some providers report permanent invalidation only when the cipher first uses the key.
-      if (key.existing == null || e.errorCode != KeychainErrors.E_AUTH_INVALIDATED) throw e
+      // Some providers report permanent invalidation only when the cipher first uses the key, and
+      // an RSA public key can still encrypt after its private key stops working. Retry once under
+      // a new key with the same protection. The previous key stays until the new record commits.
+      val unusable = e.errorCode == KeychainErrors.E_AUTH_INVALIDATED || e.hasUnusableKey()
+      if (key.existing == null || !unusable) throw e
       key = KeyForWrite.replacement()
       encrypt(key)
     }
@@ -254,7 +259,9 @@ internal class KeychainService(private val appContext: Context) {
   // Reports a stored record without decoding or decrypting it.
   private suspend fun hasCredential(alias: String): Boolean = mutex.withLock {
     try {
-      prefsStorage.getKeyReference(alias) != null
+      prefsStorage.hasEntry(alias)
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Throwable) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
     }

@@ -151,6 +151,62 @@ describe('Android Keystore key ownership', () => {
     expect(hooks.keystoreAliases()).not.toContain(SERVICE)
   })
 
+  it('rejects incomplete records and lets a save or reset repair them', async () => {
+    await Keychain.setGenericPassword('alice', 'secret-1', { service: SERVICE })
+    const record = await hooks.readRecord(SERVICE)
+
+    await hooks.writeRecord(SERVICE, { username: record.username, cipher: record.cipher })
+    const error = await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+    expect(error.code).toBe(ERROR_CODE.STORAGE_ACCESS_ERROR)
+
+    // An incomplete record cannot show that it owns the service key, so the save keeps that key.
+    await Keychain.setGenericPassword('alice', 'secret-2', { service: SERVICE })
+    const rotated = await cipherOf(SERVICE)
+    expect(rotated).toMatch(ROTATED)
+    expect(hooks.keystoreAliases()).toContain(SERVICE)
+    await expectCredentials(SERVICE, 'alice', 'secret-2')
+
+    await hooks.writeRecord(SERVICE, { cipher: rotated })
+    await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+    expect(await Keychain.resetGenericPassword({ service: SERVICE })).toBe(true)
+    expect(await Keychain.getGenericPassword({ service: SERVICE })).toBe(false)
+    // Reset removes the record without deleting a key that the record could not prove it owns.
+    const replacement = rotated!.split(':')[1]
+    expect(hooks.keystoreAliases()).toContain(replacement)
+    hooks.deleteKeystoreAlias(replacement)
+  })
+
+  it('rejects a record that names a foreign key without using or deleting that key', async () => {
+    await Keychain.setGenericPassword('bob', 'other-secret', { service: OTHER_SERVICE })
+    const other = await hooks.readRecord(OTHER_SERVICE)
+
+    // Another service's ciphertext and key: reading it would return that service's credential.
+    await hooks.writeRecord(SERVICE, {
+      ...other,
+      cipher: `${STORAGE_TYPE.AES_GCM_NO_AUTH}:${OTHER_SERVICE}`,
+    })
+    const foreign = await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+    expect(foreign.code).toBe(ERROR_CODE.STORAGE_ACCESS_ERROR)
+
+    await Keychain.setGenericPassword('alice', 'secret-1', { service: SERVICE })
+    expect(await cipherOf(SERVICE)).toBe(STORAGE_TYPE.AES_GCM_NO_AUTH)
+    expect(hooks.keystoreAliases()).toContain(OTHER_SERVICE)
+    await expectCredentials(SERVICE, 'alice', 'secret-1')
+
+    await hooks.writeRecord(SERVICE, {
+      ...(await hooks.readRecord(SERVICE)),
+      cipher: `${STORAGE_TYPE.AES_GCM_NO_AUTH}:`,
+    })
+    const empty = await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+    expect(empty.code).toBe(ERROR_CODE.STORAGE_ACCESS_ERROR)
+    expect(await Keychain.resetGenericPassword({ service: SERVICE })).toBe(true)
+    expect(await Keychain.getGenericPassword({ service: SERVICE })).toBe(false)
+    // Neither the foreign key nor the key the damaged record could not prove it owns is deleted.
+    expect(hooks.keystoreAliases()).toContain(OTHER_SERVICE)
+    expect(hooks.keystoreAliases()).toContain(SERVICE)
+    await expectCredentials(OTHER_SERVICE, 'bob', 'other-secret')
+  })
+
   it('does not take over or delete a key that no stored credential owns', async () => {
     hooks.generateAesKey(SERVICE, 'GCM')
 
@@ -249,5 +305,25 @@ describe('Android Keystore key ownership', () => {
     })
     expect(await cipherOf(OTHER_SERVICE)).toBe(STORAGE_TYPE.RSA)
     expect(hooks.keystoreAliases()).toContain(OTHER_SERVICE)
+  })
+
+  it('replaces an RSA key pair whose private key fails verification during an overwrite', async () => {
+    if (!(await Keychain.isPasscodeAuthAvailable())) {
+      return
+    }
+    await Keychain.setGenericPassword('rsa', 'rsa-secret-1', {
+      service: OTHER_SERVICE,
+      storage: STORAGE_TYPE.RSA,
+    })
+    // The public key still encrypts, but the private key rejects decryption without a prompt.
+    hooks.deleteKeystoreAlias(OTHER_SERVICE)
+    hooks.generateRsaKey(OTHER_SERVICE, false)
+
+    await Keychain.setGenericPassword('rsa', 'rsa-secret-2', {
+      service: OTHER_SERVICE,
+      storage: STORAGE_TYPE.RSA,
+    })
+    expect(await cipherOf(OTHER_SERVICE)).toMatch(/^KeystoreRSAECB:RNKeychain-replacement-[0-9a-f-]{36}$/)
+    expect(hooks.keystoreAliases()).not.toContain(OTHER_SERVICE)
   })
 })

@@ -20,8 +20,14 @@ internal interface PrefsStorageBase {
 
   suspend fun getEncryptedEntry(service: String): ResultSet?
 
-  /** Reads the key reference of a complete record without decoding its ciphertext. */
+  /**
+   * Reads the key reference of a complete record without decoding its ciphertext. Returns null
+   * when the record is absent, incomplete or names an alias that is not a replacement alias.
+   */
   suspend fun getKeyReference(service: String): KeyReference?
+
+  /** Whether the `:u`, `:p` and `:c` fields are all stored, without validating them. */
+  suspend fun hasEntry(service: String): Boolean
 
   suspend fun getAllServices(): Set<String>
 

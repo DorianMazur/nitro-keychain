@@ -25,7 +25,6 @@ import java.security.KeyStore
 import java.security.KeyStoreException
 import java.security.NoSuchAlgorithmException
 import java.security.ProviderException
-import java.security.UnrecoverableKeyException
 import java.util.Collections
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -103,13 +102,27 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
   }
 
   private fun lookupKey(alias: String): Key? {
+    val keyStore = getKeyStoreAndLoad()
     return try {
-      getKeyStoreAndLoad().getKey(alias, null)
-    } catch (e: UnrecoverableKeyException) {
-      // Android can wrap a temporary provider failure in UnrecoverableKeyException.
+      keyStore.getKey(alias, null)
+    } catch (e: GeneralSecurityException) {
+      // Android can report a temporary provider failure as UnrecoverableKeyException or
+      // KeyStoreException. Neither shows that the key is gone.
       throw KeyStoreAccessException("Could not retrieve the Keystore key", e)
     } catch (e: ProviderException) {
       throw KeyStoreAccessException("Could not retrieve the Keystore key", e)
+    }
+  }
+
+  /** Reads key metadata, reporting a failed inspection as a Keystore access failure. */
+  @Throws(KeyStoreAccessException::class)
+  private fun inspectKey(key: Key): KeyInfo {
+    return try {
+      getKeyInfo(key)
+    } catch (e: GeneralSecurityException) {
+      throw KeyStoreAccessException("Could not inspect Keystore key configuration", e)
+    } catch (e: ProviderException) {
+      throw KeyStoreAccessException("Could not inspect Keystore key configuration", e)
     }
   }
 
@@ -172,7 +185,7 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
   @Suppress("deprecation")
   @Throws(GeneralSecurityException::class)
   protected fun getSecurityLevel(key: Key): SecurityLevel {
-    val keyInfo = getKeyInfo(key)
+    val keyInfo = inspectKey(key)
     val insideSecureHardware = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       keyInfo.securityLevel == android.security.keystore.KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
         keyInfo.securityLevel == android.security.keystore.KeyProperties.SECURITY_LEVEL_STRONGBOX
@@ -302,12 +315,8 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
     if (!key.algorithm.equals(expectedAlgorithm, ignoreCase = true)) {
       return false
     }
-    val keyInfo = try {
-      getKeyInfo(key)
-    } catch (e: GeneralSecurityException) {
-      // A failed inspection does not show that the key is unusable.
-      throw KeyStoreAccessException("Could not inspect Keystore key configuration", e)
-    }
+    // A failed inspection does not show that the key is unusable.
+    val keyInfo = inspectKey(key)
     if (keyInfo.isUserAuthenticationRequired != isAuthSupported()) return false
     val expectedBlockMode = getEncryptionTransformation().split("/")[1]
     return keyInfo.blockModes.any { mode -> mode.equals(expectedBlockMode, ignoreCase = true) }

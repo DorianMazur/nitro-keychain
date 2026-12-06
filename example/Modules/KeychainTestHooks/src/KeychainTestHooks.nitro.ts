@@ -21,6 +21,11 @@ export declare class KeychainTestHooks extends HybridObject {
   deleteKeystoreAlias(alias: string): void
   /** Generates a 256-bit AES key without user authentication. `blockMode` is `CBC` or `GCM`. */
   generateAesKey(alias: string, blockMode: string): void
+  /**
+   * Generates an authentication-bound RSA/ECB/PKCS1 key pair like nitro-keychain's RSA storage.
+   * Without `canDecrypt`, the public key still encrypts but the private key rejects decryption.
+   */
+  generateRsaKey(alias: string, canDecrypt: boolean): void
   readRecord(service: string): Promise<RawKeychainRecord>
   /** Replaces the `:u`, `:p` and `:c` fields. An omitted field is removed. */
   writeRecord(service: string, record: RawKeychainRecord): Promise<void>

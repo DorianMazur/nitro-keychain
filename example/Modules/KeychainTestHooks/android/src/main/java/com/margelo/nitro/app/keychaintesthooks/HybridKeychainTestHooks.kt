@@ -1,5 +1,6 @@
 package com.margelo.nitro.app.keychaintesthooks
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.datastore.preferences.core.edit
@@ -7,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.margelo.nitro.core.Promise
 import com.margelo.nitro.keychain.KeychainActivityInitializer
 import com.margelo.nitro.keychain.keychainDataStore
+import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.util.Collections
 import javax.crypto.KeyGenerator
@@ -47,6 +49,32 @@ class HybridKeychainTestHooks : HybridKeychainTestHooksSpec() {
     KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
       init(spec)
       generateKey()
+    }
+  }
+
+  @Suppress("deprecation")
+  override fun generateRsaKey(alias: String, canDecrypt: Boolean) {
+    val purposes = if (canDecrypt) {
+      KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+    } else {
+      KeyProperties.PURPOSE_ENCRYPT
+    }
+    val builder = KeyGenParameterSpec.Builder(alias, purposes)
+      .setBlockModes(KeyProperties.BLOCK_MODE_ECB)
+      .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_PKCS1)
+      .setKeySize(2048)
+      .setUserAuthenticationRequired(true)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      builder.setUserAuthenticationParameters(
+        5,
+        KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL
+      )
+    } else {
+      builder.setUserAuthenticationValidityDurationSeconds(5)
+    }
+    KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore").apply {
+      initialize(builder.build())
+      generateKeyPair()
     }
   }
 

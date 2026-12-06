@@ -12,6 +12,7 @@ import com.margelo.nitro.keychain.SecurityLevel
 import com.margelo.nitro.keychain.cipherStorage.CipherStorage.KeyForWrite
 import com.margelo.nitro.keychain.exceptions.KeyStoreAccessException
 import com.margelo.nitro.keychain.exceptions.KeychainException
+import com.margelo.nitro.keychain.exceptions.UnusableKeyException
 import com.margelo.nitro.keychain.resultHandler.CryptoContext
 import com.margelo.nitro.keychain.resultHandler.CryptoOperation
 import com.margelo.nitro.keychain.resultHandler.ResultHandler
@@ -23,6 +24,7 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStoreException
 import java.security.NoSuchAlgorithmException
+import java.security.ProviderException
 import java.security.spec.InvalidKeySpecException
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.NoSuchPaddingException
@@ -59,6 +61,11 @@ internal class CipherStorageKeystoreRsaEcb(context: Context) : CipherStorageBase
           decryptBytes(existing, result.username)
         } catch (_: UserNotAuthenticatedException) {
           // A valid key outside its authentication window still supports a prompt-free save.
+        } catch (e: GeneralSecurityException) {
+          // The caller retries under a new key instead of committing under an unverified one.
+          throw UnusableKeyException("The existing private key failed verification", e)
+        } catch (e: ProviderException) {
+          throw UnusableKeyException("The existing private key failed verification", e)
         }
       }
       handler.onEncrypt(result, null)

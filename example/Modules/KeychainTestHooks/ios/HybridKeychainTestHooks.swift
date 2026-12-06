@@ -12,6 +12,8 @@ final class HybridKeychainTestHooks: HybridKeychainTestHooksSpec {
 
   func generateAesKey(alias: String, blockMode: String) throws { throw AndroidOnly() }
 
+  func generateRsaKey(alias: String, canDecrypt: Bool) throws { throw AndroidOnly() }
+
   func readRecord(service: String) throws -> any Promise<RawKeychainRecord> { throw AndroidOnly() }
 
   func writeRecord(service: String, record: RawKeychainRecord) throws -> any Promise<Void> {

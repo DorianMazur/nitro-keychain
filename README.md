@@ -86,7 +86,7 @@ try {
 - Unsupported capabilities (`getSupportedBiometryType`, `getSecurityLevel` on iOS) resolve to `null`.
 - Authentication, policy, and storage failures reject with a `KeychainError` carrying a standardized `error.code` from `ERROR_CODE`.
 - Requested `accessControl` and `securityLevel` constraints are strictly enforced and never silently weakened.
-- On Android, reads never create, replace or delete Keystore keys. When a stored credential's key is missing or unreadable, does not match the recorded cipher, or the stored data is malformed, the read rejects instead of resolving to `false`, so a later read can succeed after a temporary Keystore failure clears. For `E_AUTH_INVALIDATED`, ask the user to sign in again and save the fresh credential under the same service or server.
+- On Android, reads never create, replace or delete Keystore keys. A read rejects instead of resolving to `false` when a stored credential's key is missing or unreadable or does not match the recorded cipher, or when the record is malformed or incomplete (only some of its `:u`, `:p` and `:c` fields are stored). Key failures and records that cannot be parsed reject with `E_STORAGE_ACCESS_ERROR`, and a later read can succeed after a temporary Keystore failure clears. Ciphertext that fails to decrypt rejects with the decryption error. `hasGenericPassword` and `hasInternetCredentials` report a record only when all three fields are stored. An explicit save or reset repairs a damaged record. For `E_AUTH_INVALIDATED`, ask the user to sign in again and save the fresh credential under the same service or server.
 
 ## React Native → NitroUI migration compatibility
 
@@ -95,9 +95,15 @@ try {
 
 ### Android key replacement
 
-A new credential uses a key named after its service or server, as in `react-native-keychain`. Later saves keep using the credential's key while it is healthy and matches the requested storage and security level. Otherwise, such as when the key is missing, unreadable, permanently invalidated or uses a different cipher, the save encrypts the credential with a new key that has the requested protection. It records the new key's alias in `:c` as `<cipher>:<alias>` in the same write as the ciphertext. Only then does it remove the previous key, unless another stored credential still uses it. A failed or canceled save leaves the stored credential and its key unchanged.
+A new credential uses a key named after its service or server, as in `react-native-keychain`. Later saves keep using the credential's key while it is healthy and matches the requested storage and security level. A save uses a new key instead when:
 
-nitro-keychain 0.1.0 looks up keys only by service or server, so it cannot read credentials stored under a replacement key. If an app downgrades to it and saves those credentials again, they remain readable after upgrading.
+- the credential's key is missing, unreadable, incompatible or permanently invalidated, or its RSA private key fails verification;
+- the save selects a different cipher, for example by adding or removing `accessControl` or by passing another `storage`;
+- a key with the service or server name exists, but no complete stored credential uses it.
+
+The new key has the requested protection and an alias of the form `RNKeychain-replacement-<UUID>`. The save records it in `:c` as `<cipher>:<alias>` in the same write as the ciphertext. Only then does it remove the previous key, unless another stored credential still uses it. A key that no complete stored credential owns stays in the Keystore. A failed or canceled save leaves the stored credential and its key unchanged. Reads reject a `:c` alias in any other form, and saves and resets never use or delete the key it names.
+
+Released versions, nitro-keychain 0.1.0 and `react-native-keychain` up to 11.0.0, store only the cipher name in `:c` and cannot read a credential stored under a replacement key. If an app downgrades and saves that credential again, the older version stores it in the earlier format under the key named after the service or server, and leaves the replacement key unused in the Keystore. The credential remains readable after upgrading again. [oblador/react-native-keychain#837](https://github.com/oblador/react-native-keychain/pull/837), merged after 11.0.0 but not yet released, uses the same encoding and alias form.
 
 ## Tests
 

@@ -19,10 +19,17 @@ internal interface CipherStorage {
     var generated = false
 
     companion object {
-      // Matches react-native-keychain so either library can read the other's rotated entries.
+      // The format of react-native-keychain's replacement aliases (oblador/react-native-keychain#837,
+      // merged after 11.0.0). Released versions of both libraries do not create these aliases.
       private const val REPLACEMENT_PREFIX = "RNKeychain-replacement-"
+      private val REPLACEMENT_ALIAS = Regex(
+        "^$REPLACEMENT_PREFIX[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      )
 
       fun replacement() = KeyForWrite("$REPLACEMENT_PREFIX${UUID.randomUUID()}")
+
+      /** Only aliases in this format are owned by the record that names them. */
+      fun isReplacementAlias(alias: String): Boolean = REPLACEMENT_ALIAS.matches(alias)
     }
   }
 

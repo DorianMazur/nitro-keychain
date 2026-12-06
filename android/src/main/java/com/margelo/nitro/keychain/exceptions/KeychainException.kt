@@ -7,6 +7,13 @@ import java.security.GeneralSecurityException
 internal fun Throwable.isPermanentlyInvalidated(): Boolean =
   generateSequence(this) { it.cause }.any { it is KeyPermanentlyInvalidatedException }
 
+/** The key of a committed credential failed verification while an explicit save was using it. */
+internal class UnusableKeyException(message: String, cause: Throwable) :
+  GeneralSecurityException(message, cause)
+
+internal fun Throwable.hasUnusableKey(): Boolean =
+  generateSequence(this) { it.cause }.any { it is UnusableKeyException }
+
 internal class KeychainException : GeneralSecurityException {
   val errorCode: String
 
