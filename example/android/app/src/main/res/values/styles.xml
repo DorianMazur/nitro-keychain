@@ -1,6 +1,9 @@
 <resources>
-  <style name="NitroUITheme" parent="Theme.Material3.DayNight.NoActionBar">
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
+  <style name="NitroUITheme" parent="Theme.Material3.Dark.NoActionBar">
+    <!-- The app is permanently dark, matching iOS UIUserInterfaceStyle=Dark, so inputs, sheets, and system bar icons stay dark-mode legible. -->
+    <item name="android:colorBackground">#111111</item>
+    <item name="android:windowBackground">#000000</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
   </style>
 </resources>
