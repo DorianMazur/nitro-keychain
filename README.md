@@ -17,6 +17,8 @@ NitroUI autolinks both platforms automatically:
 
 > **iOS Simulator note:** Keychain operations on iOS Simulator require an ad-hoc code signature (Xcode's default `"Sign to Run Locally"`). If building via CLI with `CODE_SIGNING_ALLOWED=NO`, Keychain calls may return `E_INVALID_PARAMETERS` (`errSecMissingEntitlement`). Build in Xcode or pass `CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES` when running on iOS Simulator.
 
+> **macOS note:** On macOS the package uses the data protection keychain, as on iOS, instead of the file-based login keychain. macOS builds the app's keychain access groups from its code signing entitlements (`keychain-access-groups`, the application identifier or an app group), and a provisioning profile has to authorize them. Sign the app with a development team and one of those entitlements. Without one, every call fails with `E_INVALID_PARAMETERS` (`errSecMissingEntitlement`).
+
 ## Usage
 
 ```ts

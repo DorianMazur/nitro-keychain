@@ -75,6 +75,7 @@ final class HybridKeychain: HybridKeychainSpec {
           kSecReturnAttributes as String: true,
           kSecReturnData as String: true,
           kSecMatchLimit as String: kSecMatchLimitOne,
+          kSecUseDataProtectionKeychain as String: true,
         ]
 
         if let accessGroup = accessGroup {
@@ -169,6 +170,7 @@ final class HybridKeychain: HybridKeychainSpec {
           kSecClass as String: kSecClassGenericPassword,
           kSecReturnAttributes as String: true,
           kSecMatchLimit as String: kSecMatchLimitAll,
+          kSecUseDataProtectionKeychain as String: true,
         ]
         if options?.skipUIAuth == true {
           query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUISkip
@@ -268,6 +270,7 @@ final class HybridKeychain: HybridKeychainSpec {
           kSecReturnAttributes as String: true,
           kSecReturnData as String: true,
           kSecMatchLimit as String: kSecMatchLimitOne,
+          kSecUseDataProtectionKeychain as String: true,
         ]
         if let accessGroup = accessGroup {
           query[kSecAttrAccessGroup as String] = accessGroup
@@ -363,6 +366,7 @@ final class HybridKeychain: HybridKeychainSpec {
           kSecReturnAttributes as String: true,
           kSecMatchLimit as String: kSecMatchLimitAll,
           kSecAttrSynchronizable as String: KeychainOptions.cloudSyncValue(options?.cloudSync),
+          kSecUseDataProtectionKeychain as String: true,
         ]
         if let accessGroup = options?.accessGroup {
           query[kSecAttrAccessGroup as String] = accessGroup
@@ -553,6 +557,7 @@ final class HybridKeychain: HybridKeychainSpec {
       kSecMatchLimit as String: kSecMatchLimitOne,
       kSecAttrSynchronizable as String: KeychainOptions.cloudSyncValue(cloudSync),
       kSecUseAuthenticationContext as String: context,
+      kSecUseDataProtectionKeychain as String: true,
     ]
 
     if let accessGroup = accessGroup {
@@ -585,6 +590,7 @@ final class HybridKeychain: HybridKeychainSpec {
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
       kSecAttrSynchronizable as String: cloudSync,
+      kSecUseDataProtectionKeychain as String: true,
     ]
     if let accessGroup = accessGroup {
       query[kSecAttrAccessGroup as String] = accessGroup
@@ -601,6 +607,7 @@ final class HybridKeychain: HybridKeychainSpec {
       kSecClass as String: kSecClassInternetPassword,
       kSecAttrServer as String: server,
       kSecAttrSynchronizable as String: cloudSync,
+      kSecUseDataProtectionKeychain as String: true,
     ]
     if let accessGroup = accessGroup {
       query[kSecAttrAccessGroup as String] = accessGroup
