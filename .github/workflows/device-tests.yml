@@ -99,15 +99,20 @@ jobs:
           disable-animations: true
           working-directory: example
           # reactivecircus/android-emulator-runner executes each script line in its own `sh -c`.
-          # Keep the screen awake, wait for keyguard dismissal before setting a temporary PIN
-          # (so CI exercises RSA reuse/rotation and failed-write key cleanup without launching
-          # behind a PIN lockscreen), then clear the PIN before Maestro drives the example app.
+          # Run the base suite without a lock screen, then enable a temporary PIN only for the
+          # single-file Keystore recovery suite (avoiding in-process harness reloads under a PIN
+          # while still covering RSA reuse/rotation and failed-write key cleanup), then clear
+          # the PIN and disable the swipe keyguard before Maestro drives the example flows.
           script: |
             adb shell svc power stayon true
-            for _ in $(seq 1 30); do adb shell dumpsys window | grep -q "mDreamingLockscreen=false" && break; adb shell wm dismiss-keyguard; sleep 1; done
+            adb shell locksettings set-disabled true
+            adb shell wm dismiss-keyguard
+            bun run test:android --skip-build __tests__/keychain.harness.ts
             adb shell locksettings set-pin 1234
-            if ! adb shell dumpsys window | grep -q "mDreamingLockscreen=false"; then adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 1; fi
-            bun run test:android --skip-build
+            bun run test:android --skip-build __tests__/keystoreRecovery.android.harness.ts
             adb shell locksettings clear --old 1234
+            adb shell locksettings set-disabled true
+            adb shell wm dismiss-keyguard
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro --device "$(adb get-serialno)" test .maestro/
+            maestro --device "$(adb get-serialno)" test .maestro/persistence.yaml
+            maestro --device "$(adb get-serialno)" test .maestro/playground.yaml
