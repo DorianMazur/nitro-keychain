@@ -99,11 +99,14 @@ jobs:
           disable-animations: true
           working-directory: example
           # reactivecircus/android-emulator-runner executes each script line in its own `sh -c`.
-          # Dismiss the keyguard and set a temporary PIN around `test:android` so CI exercises
-          # RSA reuse/rotation and failed-write key cleanup, then clear it before Maestro.
+          # Keep the screen awake, wait for keyguard dismissal before setting a temporary PIN
+          # (so CI exercises RSA reuse/rotation and failed-write key cleanup without launching
+          # behind a PIN lockscreen), then clear the PIN before Maestro drives the example app.
           script: |
-            adb shell wm dismiss-keyguard
+            adb shell svc power stayon true
+            for _ in $(seq 1 30); do adb shell dumpsys window | grep -q "mDreamingLockscreen=false" && break; adb shell wm dismiss-keyguard; sleep 1; done
             adb shell locksettings set-pin 1234
+            if ! adb shell dumpsys window | grep -q "mDreamingLockscreen=false"; then adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 1; fi
             bun run test:android --skip-build
             adb shell locksettings clear --old 1234
             adb install -r android/app/build/outputs/apk/release/app-release.apk
