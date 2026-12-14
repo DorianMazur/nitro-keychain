@@ -70,27 +70,30 @@ internal class DataStorePrefsStorage(
     return parseKeyReference(cipher)
   }
 
-  /** Returns `:c` of a record whose `:u`, `:p` and `:c` fields are all stored. */
+  /** Returns a non-empty `:c` of a record whose `:u`, `:p` and `:c` fields are all stored. */
   private fun Preferences.cipherOf(service: String): String? {
     if (this[stringPreferencesKey(getKeyForUsername(service))] == null ||
       this[stringPreferencesKey(getKeyForPassword(service))] == null
     ) {
       return null
     }
-    return this[stringPreferencesKey(getKeyForCipherStorage(service))]
+    return this[stringPreferencesKey(getKeyForCipherStorage(service))]?.takeIf { it.isNotEmpty() }
   }
 
   /**
    * `:c` holds the cipher name. A credential that uses a replacement key stores `cipher:alias`.
    * oblador/react-native-keychain#837 introduced this encoding after react-native-keychain 11.0.0.
    * Released versions of react-native-keychain, and nitro-keychain 0.1.0, store only the cipher
-   * name. Cipher names contain no colon. Returns null when the alias is not a replacement alias.
+   * name. Cipher names contain no colon. Returns null when the cipher name is empty or the alias
+   * is not a replacement alias.
    */
   private fun parseKeyReference(cipher: String): KeyReference? {
-    if (':' !in cipher) return KeyReference(cipher, null)
+    val name = cipher.substringBefore(':')
+    if (name.isEmpty()) return null
+    if (':' !in cipher) return KeyReference(name, null)
     val alias = cipher.substringAfter(':')
     if (!KeyForWrite.isReplacementAlias(alias)) return null
-    return KeyReference(cipher.substringBefore(':'), alias)
+    return KeyReference(name, alias)
   }
 
   override suspend fun getAllServices(): Set<String> =

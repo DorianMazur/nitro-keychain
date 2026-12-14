@@ -102,6 +102,8 @@ internal class KeychainService(private val appContext: Context) {
         credentialKind
       )
       NativeResult(service = alias, storage = storage.getCipherStorageName())
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: EmptyParameterException) {
       throw formattedException(KeychainErrors.E_INVALID_PARAMETERS, e.message, e)
     } catch (e: KeyStoreAccessException) {
@@ -241,6 +243,8 @@ internal class KeychainService(private val appContext: Context) {
       val promptInfo = buildPromptInfo(options?.authenticationPrompt, authenticators)
       val decrypted = decryptToResult(resultSet.keyAlias ?: alias, cipher, resultSet, promptInfo)
       Pair(decrypted, cipher.getCipherStorageName())
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: KeyStoreAccessException) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
     } catch (e: KeychainException) {
@@ -280,6 +284,8 @@ internal class KeychainService(private val appContext: Context) {
       if (entry != null) removeCredentialKey(alias, entry)
       prefsStorage.removeEntry(alias)
       true
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: KeyStoreAccessException) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
     } catch (e: Throwable) {
@@ -290,6 +296,8 @@ internal class KeychainService(private val appContext: Context) {
   suspend fun getAllGenericPasswordServices(): Array<String> = mutex.withLock {
     try {
       prefsStorage.getAllServices().toTypedArray()
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Throwable) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
     }
@@ -301,6 +309,8 @@ internal class KeychainService(private val appContext: Context) {
     try {
       val includeLegacy = options?.includeLegacy == true
       prefsStorage.getInternetServers(includeLegacy).toTypedArray()
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Throwable) {
       throw formattedException(KeychainErrors.E_STORAGE_ACCESS_ERROR, e.message, e)
     }

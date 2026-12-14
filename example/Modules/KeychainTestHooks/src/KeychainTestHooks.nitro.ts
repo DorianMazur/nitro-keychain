@@ -26,6 +26,8 @@ export declare class KeychainTestHooks extends HybridObject {
    * Without `canDecrypt`, the public key still encrypts but the private key rejects decryption.
    */
   generateRsaKey(alias: string, canDecrypt: boolean): void
+  /** Stores a non-key trusted certificate entry under `alias` (`containsAlias` is true, `getKey` is null). */
+  storeCertificateEntry(alias: string): void
   readRecord(service: string): Promise<RawKeychainRecord>
   /** Replaces the `:u`, `:p` and `:c` fields. An omitted field is removed. */
   writeRecord(service: string, record: RawKeychainRecord): Promise<void>

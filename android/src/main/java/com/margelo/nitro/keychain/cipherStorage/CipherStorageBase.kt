@@ -101,6 +101,17 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
     }
   }
 
+  private fun hasAlias(alias: String): Boolean {
+    val keyStore = getKeyStoreAndLoad()
+    return try {
+      keyStore.containsAlias(alias)
+    } catch (e: GeneralSecurityException) {
+      throw KeyStoreAccessException("Could not check Keystore alias", e)
+    } catch (e: ProviderException) {
+      throw KeyStoreAccessException("Could not check Keystore alias", e)
+    }
+  }
+
   private fun lookupKey(alias: String): Key? {
     val keyStore = getKeyStoreAndLoad()
     return try {
@@ -145,10 +156,15 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
     if (previousCipher == null || previousCipher == getCipherStorageName()) {
       val safeAlias = getDefaultAliasIfEmpty(alias, getDefaultAliasServiceName())
       try {
-        val key = lookupKey(safeAlias)
-        if (key == null && previousCipher == null) return KeyForWrite(alias)
-        if (key != null && previousCipher != null && matchesWriteOptions(key, level)) {
-          return KeyForWrite(alias, key)
+        if (previousCipher == null) {
+          // Check alias presence, not only getKey(), so non-key entries (such as certificates)
+          // are never overwritten.
+          if (!hasAlias(safeAlias)) return KeyForWrite(alias)
+        } else {
+          val key = lookupKey(safeAlias)
+          if (key != null && matchesWriteOptions(key, level)) {
+            return KeyForWrite(alias, key)
+          }
         }
       } catch (_: GeneralSecurityException) {
         // An explicit save can stage a new key even when Android cannot classify the old one.
@@ -165,16 +181,14 @@ internal abstract class CipherStorageBase(protected val applicationContext: Cont
     isKeyAlgorithmSupported(key, getEncryptionAlgorithm()) &&
       (level != SecurityLevel.SECURE_HARDWARE || validateKeySecurityLevel(level, key))
 
-  /** Returns the selected key, or generates it. Never replaces a key held under the alias. */
+  /** Returns the selected key, or generates it. Never replaces or adopts an existing entry. */
   @Throws(GeneralSecurityException::class)
   protected fun getOrCreateKey(selected: KeyForWrite, safeAlias: String, level: SecurityLevel): Key {
     selected.existing?.let { return it }
-    val key = lookupKey(safeAlias)
-      ?: return generateKeyAndStoreUnderAlias(safeAlias, level, selected)
-    if (!matchesWriteOptions(key, level)) {
-      throw KeyStoreAccessException("Existing Keystore key does not satisfy the requested configuration")
+    if (hasAlias(safeAlias)) {
+      throw KeyStoreAccessException("Existing Keystore entry already occupies the target alias")
     }
-    return key
+    return generateKeyAndStoreUnderAlias(safeAlias, level, selected)
   }
 
   @Throws(GeneralSecurityException::class)

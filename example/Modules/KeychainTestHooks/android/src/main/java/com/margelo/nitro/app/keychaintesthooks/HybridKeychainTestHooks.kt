@@ -78,6 +78,24 @@ class HybridKeychainTestHooks : HybridKeychainTestHooksSpec() {
     }
   }
 
+  override fun storeCertificateEntry(alias: String) {
+    val tempAlias = "$alias.tmp-cert"
+    val spec = KeyGenParameterSpec.Builder(tempAlias, KeyProperties.PURPOSE_SIGN)
+      .setDigests(KeyProperties.DIGEST_SHA256)
+      .build()
+    KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
+      initialize(spec)
+      generateKeyPair()
+    }
+    val keyStore = keyStore()
+    val cert = try {
+      requireNotNull(keyStore.getCertificate(tempAlias))
+    } finally {
+      if (keyStore.containsAlias(tempAlias)) keyStore.deleteEntry(tempAlias)
+    }
+    keyStore.setCertificateEntry(alias, cert)
+  }
+
   override fun readRecord(service: String): Promise<RawKeychainRecord> = Promise.async {
     val snapshot = dataStore.data.first()
     RawKeychainRecord(

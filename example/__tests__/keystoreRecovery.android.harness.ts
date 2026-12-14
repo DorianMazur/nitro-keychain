@@ -207,8 +207,49 @@ describe('Android Keystore key ownership', () => {
     await expectCredentials(OTHER_SERVICE, 'bob', 'other-secret')
   })
 
+  it('rejects records with an empty cipher name and repairs them cleanly', async () => {
+    await Keychain.setGenericPassword('alice', 'secret-1', { service: SERVICE })
+    const record = await hooks.readRecord(SERVICE)
+    hooks.deleteKeystoreAlias(SERVICE)
+
+    await hooks.writeRecord(SERVICE, { ...record, cipher: '' })
+    expect(await Keychain.hasGenericPassword({ service: SERVICE })).toBe(false)
+    expect(await Keychain.getAllGenericPasswordServices()).not.toContain(SERVICE)
+    const emptyCipher = await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+    expect(emptyCipher.code).toBe(ERROR_CODE.STORAGE_ACCESS_ERROR)
+
+    // With no key under SERVICE, saving repairs the damaged record in the published format.
+    await Keychain.setGenericPassword('alice', 'secret-2', { service: SERVICE })
+    expect(await cipherOf(SERVICE)).toBe(STORAGE_TYPE.AES_GCM_NO_AUTH)
+    await expectCredentials(SERVICE, 'alice', 'secret-2')
+
+    const bogusAlias = 'RNKeychain-replacement-00000000-0000-0000-0000-000000000000'
+    hooks.generateAesKey(bogusAlias, 'GCM')
+    try {
+      await hooks.writeRecord(SERVICE, { ...record, cipher: `:${bogusAlias}` })
+      const emptyPrefix = await rejection(Keychain.getGenericPassword({ service: SERVICE }))
+      expect(emptyPrefix.code).toBe(ERROR_CODE.STORAGE_ACCESS_ERROR)
+      expect(await Keychain.resetGenericPassword({ service: SERVICE })).toBe(true)
+      expect(hooks.keystoreAliases()).toContain(bogusAlias)
+    } finally {
+      hooks.deleteKeystoreAlias(bogusAlias)
+    }
+  })
+
   it('does not take over or delete a key that no stored credential owns', async () => {
     hooks.generateAesKey(SERVICE, 'GCM')
+
+    await Keychain.setGenericPassword('alice', 'secret-1', { service: SERVICE })
+    expect(await cipherOf(SERVICE)).toMatch(ROTATED)
+    expect(hooks.keystoreAliases()).toContain(SERVICE)
+    await expectCredentials(SERVICE, 'alice', 'secret-1')
+
+    await Keychain.resetGenericPassword({ service: SERVICE })
+    expect(hooks.keystoreAliases()).toContain(SERVICE)
+  })
+
+  it('does not overwrite or delete an unowned certificate entry', async () => {
+    hooks.storeCertificateEntry(SERVICE)
 
     await Keychain.setGenericPassword('alice', 'secret-1', { service: SERVICE })
     expect(await cipherOf(SERVICE)).toMatch(ROTATED)
