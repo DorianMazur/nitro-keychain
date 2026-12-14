@@ -3,16 +3,32 @@ name: Credential survives a cold restart
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'ALL TESTS PASSED .*'
-    timeout: 60000
-- assertVisible: 'PERSIST: ABSENT .*'
-- tapOn: Save Persist
-- assertVisible: 'PERSIST: VERIFIED .*'
+    visible: Keychain Example
+    timeout: 30000
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset
+- scrollUntilVisible:
+    element: Your username
+    direction: UP
+- tapOn: Your username
+- inputText: Persist-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Persist-secret-42
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: 'ALL TESTS PASSED .*'
-    timeout: 60000
-- assertVisible: 'PERSIST: VERIFIED .*'
-- tapOn: Clear Persist
-- assertVisible: 'PERSIST: ABSENT .*'
+    visible: Keychain Example
+    timeout: 30000
+- tapOn: Load
+- scrollUntilVisible:
+    element: Persist-secret-42
+- assertVisible: Credentials loaded
+- assertVisible: Persist-user
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset

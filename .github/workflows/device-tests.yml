@@ -68,14 +68,14 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES -quiet build
           bun run test:ios --skip-build --device "$IOS_DEVICE"
 
-      - name: Run iOS persistence flow
+      - name: Run iOS example flows
         if: runner.os == 'macOS'
         run: |
           xcodebuild -project ios/NitroUI.xcodeproj -scheme NitroUI -configuration Release \
             -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath .nitro/build \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES -quiet build
           xcrun simctl install "$IOS_DEVICE" .nitro/build/Build/Products/Release-iphonesimulator/NitroUI.app
-          maestro --device "$IOS_DEVICE" test .maestro/persistence.yaml
+          maestro --device "$IOS_DEVICE" test .maestro/
 
       - name: Install Android build tools and enable emulator acceleration
         if: runner.os == 'Linux'
@@ -89,7 +89,7 @@ jobs:
         working-directory: example/android
         run: ./gradlew :app:recordDebugNitroUIApk :app:assembleRelease -PnitroUIAbis=x86_64 --max-workers=2
 
-      - name: Run Android native tests and persistence flow
+      - name: Run Android native tests and example flows
         if: runner.os == 'Linux'
         uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
@@ -101,4 +101,4 @@ jobs:
           script: |
             bun run test:android --skip-build
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro --device "$(adb get-serialno)" test .maestro/persistence.yaml
+            maestro --device "$(adb get-serialno)" test .maestro/
