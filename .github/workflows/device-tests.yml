@@ -98,15 +98,13 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: example
+          # reactivecircus/android-emulator-runner executes each script line in its own `sh -c`.
+          # Dismiss the keyguard and set a temporary PIN around `test:android` so CI exercises
+          # RSA reuse/rotation and failed-write key cleanup, then clear it before Maestro.
           script: |
-            # Dismiss the keyguard first, then set a temporary lock screen PIN so the Android
-            # harness exercises RSA tests (which require user authentication) and generated-key
-            # cleanup on failed RSA writes, and clear it before Maestro drives the example app.
             adb shell wm dismiss-keyguard
             adb shell locksettings set-pin 1234
-            trap 'adb shell locksettings clear --old 1234 || true' EXIT
             bun run test:android --skip-build
             adb shell locksettings clear --old 1234
-            trap - EXIT
             adb install -r android/app/build/outputs/apk/release/app-release.apk
             maestro --device "$(adb get-serialno)" test .maestro/
