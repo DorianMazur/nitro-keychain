@@ -99,22 +99,26 @@ A new credential uses a key named after its service or server, as in `react-nati
 
 - the credential's key is missing, unreadable, incompatible or permanently invalidated, or its RSA private key fails verification;
 - the save selects a different cipher, for example by adding or removing `accessControl` or by passing another `storage`;
-- a key with the service or server name exists, but no complete stored credential uses it.
+- an entry with the service or server name exists in the Keystore, but no complete stored credential uses it.
 
-The new key has the requested protection and an alias of the form `RNKeychain-replacement-<UUID>`. The save records it in `:c` as `<cipher>:<alias>` in the same write as the ciphertext. Only then does it remove the previous key, unless another stored credential still uses it. A key that no complete stored credential owns stays in the Keystore. A failed or canceled save leaves the stored credential and its key unchanged. Reads reject a `:c` alias in any other form, and saves and resets never use or delete the key it names.
+The new key has the requested protection and an alias of the form `RNKeychain-replacement-<UUID>`. The save records it in `:c` as `<cipher>:<alias>` in the same write as the ciphertext. Only then does it remove the previous key, unless another stored credential still uses it. A Keystore entry that no complete stored credential owns stays in the Keystore. A failed or canceled save leaves the stored credential and its key unchanged. Reads reject a `:c` alias in any other form, and saves and resets never use or delete the key it names.
 
 Released versions, nitro-keychain 0.1.0 and `react-native-keychain` up to 11.0.0, store only the cipher name in `:c` and cannot read a credential stored under a replacement key. If an app downgrades and saves that credential again, the older version stores it in the earlier format under the key named after the service or server, and leaves the replacement key unused in the Keystore. The credential remains readable after upgrading again. [oblador/react-native-keychain#837](https://github.com/oblador/react-native-keychain/pull/837), merged after 11.0.0 but not yet released, uses the same encoding and alias form.
 
+## Example app
+
+The example app matches `react-native-keychain`'s workbench. Switch between **Generic password** and **Internet credentials**, enter a username and password, choose platform protection options (**Access control**, **iCloud sync** on iOS, or **Security level** and **Cipher storage** on Android), and use **Save**, **Load**, **List**, and **Reset** (which clears both credential types in the current sync setting).
+
 ## Tests
 
-Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator. Maestro then drives the example app to save a credential, restart the process, verify the stored value, and clear it.
+Each branch push and pull request runs **iOS E2E** and **Android E2E** in [GitHub Actions](https://github.com/DorianMazur/nitro-keychain/actions/workflows/device-tests.yml). Each job runs the NitroUI native integration suite on a fresh simulator or emulator, then runs Maestro against the release example to verify the generic/internet credential workbench and cold-restart persistence.
 
 The Android suite includes `example/__tests__/keystoreRecovery.android.harness.ts`, which uses the example's `KeychainTestHooks` module to delete and replace Keystore keys and to rewrite stored records.
 
-To replay the UI test locally, install the release build of the example on a simulator or emulator and run the following from the repository root with the device's UDID or adb serial.
+To replay both flows, install the release example on a simulator or emulator and run the following from the repository root with the device's UDID or adb serial.
 
 ```sh
-maestro --device <device-id> test example/.maestro/persistence.yaml
+maestro --device <device-id> test example/.maestro/
 ```
 
 ## License

@@ -1,0 +1,60 @@
+appId: com.example.example
+name: Workbench saves, loads, lists, and resets generic and internet credentials
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Keychain Example
+    timeout: 30000
+- assertVisible: Generic password
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset
+- tapOn: Load
+- scrollUntilVisible:
+    element: No credentials stored
+- tapOn: List
+- scrollUntilVisible:
+    element: Services listed
+- scrollUntilVisible:
+    element: Your username
+    direction: UP
+- tapOn: Your username
+- inputText: Generic-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Generic-secret
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
+- tapOn: Internet credentials
+- scrollUntilVisible:
+    element: Your username
+    direction: UP
+- tapOn: Your username
+- inputText: Internet-user
+- tapOn: Keychain Example
+- tapOn: Enter password
+- inputText: Internet-secret
+- tapOn: Save
+- scrollUntilVisible:
+    element: Credentials saved
+- tapOn: Load
+- scrollUntilVisible:
+    element: Internet-secret
+- assertVisible: Credentials loaded
+- assertVisible: Internet-user
+- tapOn: Generic password
+- tapOn: Load
+- scrollUntilVisible:
+    element: Generic-secret
+- assertVisible: Credentials loaded
+- assertVisible: Generic-user
+- scrollUntilVisible:
+    element: Access control
+    direction: UP
+- tapOn: Access control
+- assertVisible: No additional authentication.
+- tapOn: Done
+- tapOn: Reset
+- scrollUntilVisible:
+    element: Credentials reset
