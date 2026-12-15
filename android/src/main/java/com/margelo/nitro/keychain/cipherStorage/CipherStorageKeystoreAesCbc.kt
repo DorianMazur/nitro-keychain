@@ -7,13 +7,13 @@ import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import com.margelo.nitro.keychain.KnownCiphers
 import com.margelo.nitro.keychain.SecurityLevel
+import com.margelo.nitro.keychain.cipherStorage.CipherStorage.KeyForWrite
 import com.margelo.nitro.keychain.exceptions.KeychainException
 import com.margelo.nitro.keychain.resultHandler.ResultHandler
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.spec.KeySpec
-import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -55,18 +55,17 @@ internal class CipherStorageKeystoreAesCbc(context: Context) : CipherStorageBase
   @Throws(KeychainException::class)
   override fun encrypt(
     handler: ResultHandler,
-    alias: String,
+    keyForWrite: KeyForWrite,
     username: String,
     password: String,
     level: SecurityLevel
   ) {
     throwIfInsufficientLevel(level)
 
-    val safeAlias = getDefaultAliasIfEmpty(alias, getDefaultAliasServiceName())
-    val retries = AtomicInteger(1)
+    val safeAlias = getDefaultAliasIfEmpty(keyForWrite.alias, getDefaultAliasServiceName())
 
     try {
-      val key = extractGeneratedKey(safeAlias, level, retries)
+      val key = getOrCreateKey(keyForWrite, safeAlias, level)
       val result = CipherStorage.EncryptionResult(
         encryptString(key, username),
         encryptString(key, password),
@@ -75,7 +74,7 @@ internal class CipherStorageKeystoreAesCbc(context: Context) : CipherStorageBase
       handler.onEncrypt(result, null)
     } catch (fail: Throwable) {
       if (fail is KeychainException) throw fail
-      throw KeychainException("Could not encrypt data with alias: $alias: ${fail.message}", fail)
+      throw KeychainException("Could not encrypt data with alias: $safeAlias: ${fail.message}", fail)
     }
   }
 
@@ -90,10 +89,9 @@ internal class CipherStorageKeystoreAesCbc(context: Context) : CipherStorageBase
     throwIfInsufficientLevel(level)
 
     val safeAlias = getDefaultAliasIfEmpty(alias, getDefaultAliasServiceName())
-    val retries = AtomicInteger(1)
 
     try {
-      val key = extractGeneratedKey(safeAlias, level, retries)
+      val key = getExistingKey(safeAlias)
       val results = CipherStorage.DecryptionResult(
         decryptBytes(key, username),
         decryptBytes(key, password),

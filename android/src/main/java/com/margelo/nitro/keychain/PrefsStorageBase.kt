@@ -4,14 +4,30 @@ import com.margelo.nitro.keychain.cipherStorage.CipherStorage.CipherResult
 import com.margelo.nitro.keychain.cipherStorage.CipherStorage.EncryptionResult
 
 internal interface PrefsStorageBase {
+  /**
+   * The cipher and Keystore alias of a stored credential. A null [keyAlias] means the key uses the
+   * service or server name, or the cipher's default alias for an empty service.
+   */
+  data class KeyReference(val cipherStorageName: String, val keyAlias: String?)
+
   class ResultSet(
     val cipherStorageName: String,
     usernameBytes: ByteArray?,
     passwordBytes: ByteArray?,
     val authenticators: Int? = null,
+    val keyAlias: String? = null,
   ) : CipherResult<ByteArray?>(usernameBytes, passwordBytes)
 
   suspend fun getEncryptedEntry(service: String): ResultSet?
+
+  /**
+   * Reads the key reference of a complete record without decoding its ciphertext. Returns null
+   * when the record is absent, incomplete or names an alias that is not a replacement alias.
+   */
+  suspend fun getKeyReference(service: String): KeyReference?
+
+  /** Whether the `:u`, `:p` and `:c` fields are all stored, without validating them. */
+  suspend fun hasEntry(service: String): Boolean
 
   suspend fun getAllServices(): Set<String>
 
@@ -24,6 +40,7 @@ internal interface PrefsStorageBase {
     encryptionResult: EncryptionResult,
     authenticators: Int? = null,
     credentialKind: String? = null,
+    keyAlias: String? = null,
   )
 
   companion object {

@@ -9,6 +9,7 @@ import android.security.keystore.UserNotAuthenticatedException
 import android.util.Log
 import com.margelo.nitro.keychain.KnownCiphers
 import com.margelo.nitro.keychain.SecurityLevel
+import com.margelo.nitro.keychain.cipherStorage.CipherStorage.KeyForWrite
 import com.margelo.nitro.keychain.exceptions.KeychainException
 import com.margelo.nitro.keychain.resultHandler.CryptoContext
 import com.margelo.nitro.keychain.resultHandler.CryptoOperation
@@ -17,7 +18,6 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.spec.KeySpec
-import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -55,19 +55,18 @@ internal class CipherStorageKeystoreAesGcm(
   @Throws(KeychainException::class)
   override fun encrypt(
     handler: ResultHandler,
-    alias: String,
+    keyForWrite: KeyForWrite,
     username: String,
     password: String,
     level: SecurityLevel
   ) {
     throwIfInsufficientLevel(level)
 
-    val safeAlias = getDefaultAliasIfEmpty(alias, getDefaultAliasServiceName())
-    val retries = AtomicInteger(1)
+    val safeAlias = getDefaultAliasIfEmpty(keyForWrite.alias, getDefaultAliasServiceName())
     var key: Key? = null
 
     try {
-      key = extractGeneratedKey(safeAlias, level, retries)
+      key = getOrCreateKey(keyForWrite, safeAlias, level)
       val result = CipherStorage.EncryptionResult(
         encryptString(key, username),
         encryptString(key, password),
@@ -100,11 +99,10 @@ internal class CipherStorageKeystoreAesGcm(
     throwIfInsufficientLevel(level)
 
     val safeAlias = getDefaultAliasIfEmpty(alias, getDefaultAliasServiceName())
-    val retries = AtomicInteger(1)
     var key: Key? = null
 
     try {
-      key = extractGeneratedKey(safeAlias, level, retries)
+      key = getExistingKey(safeAlias)
       val results = CipherStorage.DecryptionResult(
         decryptBytes(key, username),
         decryptBytes(key, password)

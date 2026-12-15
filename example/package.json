@@ -21,7 +21,8 @@
     "nitro-ui-navigation": "0.3.0",
     "nitro-ui-glass": "0.3.0",
     "nitro-ui-cli": "0.3.0",
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "app-keychaintesthooks": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

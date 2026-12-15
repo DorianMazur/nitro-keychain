@@ -98,7 +98,21 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: example
+          # reactivecircus/android-emulator-runner executes each script line in its own `sh -c`.
+          # Run the base suite without a lock screen, then enable a temporary PIN only for the
+          # single-file Keystore recovery suite (avoiding in-process harness reloads under a PIN
+          # while still covering RSA reuse/rotation and failed-write key cleanup), then clear
+          # the PIN and disable the swipe keyguard before Maestro drives the example flows.
           script: |
-            bun run test:android --skip-build
+            adb shell svc power stayon true
+            adb shell locksettings set-disabled true
+            adb shell wm dismiss-keyguard
+            bun run test:android --skip-build __tests__/keychain.harness.ts
+            adb shell locksettings set-pin 1234
+            bun run test:android --skip-build __tests__/keystoreRecovery.android.harness.ts
+            adb shell locksettings clear --old 1234
+            adb shell locksettings set-disabled true
+            adb shell wm dismiss-keyguard
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro --device "$(adb get-serialno)" test .maestro/
+            maestro --device "$(adb get-serialno)" test .maestro/persistence.yaml
+            maestro --device "$(adb get-serialno)" test .maestro/playground.yaml
